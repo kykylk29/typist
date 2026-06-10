@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Global News Typist - Perfect Author Edition</title>
+    <style>
+        :root {
+            --bg-color: #f6f6f6;
+            --text-main: #141414;
+            --text-dim: #5a5a5a;
+            --text-correct: #323232;
+            --text-incorrect: #b80000;
+            --accent: #b80000;
+            --nav-border: #e6e6e6;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .source-nav { background-color: #141414; display: flex; justify-content: center; gap: 40px; padding: 15px 0; flex-shrink: 0; }
+        .source-btn { color: #888; font-size: 20px; font-weight: bold; cursor: pointer; letter-spacing: 1px; transition: color 0.3s; }
+        .source-btn:hover, .source-btn.active { color: #fff; }
+
+        .category-nav-container { background-color: #fff; border-bottom: 1px solid var(--nav-border); flex-shrink: 0; }
+        .nav-bar { max-width: 1200px; margin: 0 auto; display: flex; justify-content: center; gap: 20px; overflow-x: auto; scrollbar-width: none; }
+        .nav-bar::-webkit-scrollbar { display: none; }
+        .nav-item { padding: 12px 20px; cursor: pointer; font-weight: bold; font-size: 15px; color: #4a4a4a; position: relative; transition: color 0.2s; text-transform: capitalize; }
+        .nav-item:hover, .nav-item.active { color: #000; }
+        .nav-item.active::after { content: ""; position: absolute; bottom: 0; left: 0; width: 100%; height: 4px; background-color: var(--accent); }
+
+        .layout-wrapper { display: flex; flex: 1; max-width: 1200px; margin: 0 auto; width: 100%; overflow: hidden; }
+
+        .sidebar { width: 350px; background: #fff; border-right: 1px solid var(--nav-border); display: flex; flex-direction: column; overflow-y: auto; }
+        .sidebar-header { padding: 20px; font-size: 18px; font-weight: bold; border-bottom: 2px solid #000; margin: 0 20px; display: flex; justify-content: space-between; align-items: center; }
+        .brand-badge { font-size: 11px; background: var(--accent); color: #fff; padding: 3px 8px; border-radius: 4px; font-weight: bold; }
+        .article-list { padding: 10px 20px; display: flex; flex-direction: column; gap: 15px; }
+        .article-card { cursor: pointer; padding-bottom: 15px; border-bottom: 1px solid var(--nav-border); transition: opacity 0.2s; }
+        .article-card:hover h4 { text-decoration: underline; color: var(--accent); }
+        .article-card.active h4 { color: var(--accent); }
+        .article-card h4 { margin: 0 0 8px 0; font-size: 15px; line-height: 1.4; color: #222; }
+        .article-card .date { font-size: 11px; color: var(--text-dim); }
+
+        .main-content { flex: 1; display: flex; flex-direction: column; padding: 30px 40px; position: relative; background: var(--bg-color); }
+        .control-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding-bottom: 15px; border-bottom: 1px solid #ddd; }
+        .style-options { display: flex; align-items: center; gap: 15px; font-size: 14px; }
+        .style-label { color: var(--text-dim); font-weight: bold; }
+        .style-btn { cursor: pointer; color: var(--text-dim); transition: color 0.2s; }
+        .style-btn:hover { color: #000; }
+        .style-btn.active { color: var(--accent); font-weight: bold; text-decoration: underline; }
+        .stats-bar { display: flex; gap: 30px; font-family: monospace; font-size: 18px; color: var(--text-dim); }
+        .stat-val { color: var(--accent); font-weight: bold; font-size: 22px;}
+        
+        #typing-area { flex: 1; overflow-y: auto; padding-right: 20px; scroll-behavior: smooth; scrollbar-width: none; cursor: text; position: relative; }
+        #typing-area::-webkit-scrollbar { display: none; }
+        
+        .author-credit {
+            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            font-size: 15px;
+            color: #888;
+            margin-bottom: 20px;
+            font-style: italic;
+            display: none;
+            padding-bottom: 15px;
+            border-bottom: 1px solid #eaeaea;
+        }
+
+        .text-display { font-family: 'Georgia', serif; font-size: 26px; line-height: 1.8; white-space: pre-wrap; word-break: break-word; color: #a0a0a0; padding-bottom: 300px; }
+        #hidden-input {
+            position: fixed; /* 徹底脫離文章滾動區 */
+            top: 0;
+            left: 0;
+            width: 1px;
+            height: 1px;
+            opacity: 0;
+            border: none;
+            pointer-events: none;
+        }
+        .status-msg { font-size: 16px; color: var(--text-dim); font-style: italic; display: flex; align-items: center; gap: 10px; }
+        .spinner { width: 18px; height: 18px; border: 3px solid rgba(184, 0, 0, 0.3); border-radius: 50%; border-top-color: var(--accent); animation: spin 1s ease-in-out infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .char { position: relative; transition: background-color 0.1s, color 0.1s; border-radius: 2px; }
+        .char.correct { color: var(--text-correct); }
+        .char.incorrect { color: var(--text-incorrect); background: rgba(184, 0, 0, 0.1); text-decoration: underline; }
+        @keyframes blink { 50% { opacity: 0; } }
+        .style-caret .char.active::before { content: ""; position: absolute; left: -1px; top: 10%; height: 80%; width: 3px; background: var(--accent); animation: blink 1s infinite; z-index: 1; }
+        .style-character .char.active { background-color: var(--text-main); color: #fff; }
+        .style-word .char.active-word { background-color: #e2e2e2; border-bottom: 2px solid #ccc; }
+        .style-word .char.active::before { content: ""; position: absolute; left: -1px; top: 10%; height: 80%; width: 3px; background: var(--accent); animation: blink 1s infinite; z-index: 1; }
+    </style>
+</head>
+<body>
+
+    <header class="source-nav" id="source-nav">
+        <div class="source-btn active" data-source="bbc">BBC NEWS</div>
+        <div class="source-btn" data-source="guardian">THE GUARDIAN</div>
+        <div class="source-btn" data-source="scmp">SCMP</div>
+    </header>
+
+    <div class="category-nav-container">
+        <nav class="nav-bar" id="category-nav"></nav>
+    </div>
+
+    <div class="layout-wrapper">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <span id="sidebar-category">Top Stories</span>
+                <span id="brand-badge" class="brand-badge">LIVE</span>
+            </div>
+            <div class="article-list" id="article-list">
+                <div class="status-msg" style="padding: 20px;"><div class="spinner"></div>Loading headlines...</div>
+            </div>
+        </aside>
+
+        <main class="main-content" onclick="focusInput()">
+            <div class="control-bar">
+                <div class="style-options">
+                    <span class="style-label">Style:</span>
+                    <div class="style-btn active" data-style="caret">Caret</div>
+                    <div class="style-btn" data-style="character">Character</div>
+                    <div class="style-btn" data-style="word">Word</div>
+                </div>
+
+                <div class="stats-bar">
+                    <div>WPM: <span id="wpm" class="stat-val">0</span></div>
+                    <div>ACC: <span id="accuracy" class="stat-val">100</span>%</div>
+                </div>
+            </div>
+
+            <div id="typing-area" class="style-caret">
+                <textarea id="hidden-input" spellcheck="false"></textarea>
+                <!-- 作者版權區 -->
+                <div id="author-credit" class="author-credit"></div>
+                <!-- 實際打字區 -->
+                <div id="text-display" class="text-display">
+                    <span class="status-msg">Select an article from the left to start typing.</span>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const newsDatabase = {
+            'bbc': {
+                'world': 'https://feeds.bbci.co.uk/news/world/rss.xml',
+                'business': 'https://feeds.bbci.co.uk/news/business/rss.xml',
+                'tech': 'https://feeds.bbci.co.uk/news/technology/rss.xml'
+            },
+            'guardian': {
+                'world': 'https://www.theguardian.com/world/rss',
+                'tech': 'https://www.theguardian.com/technology/rss',
+                'business': 'https://www.theguardian.com/business/rss',
+                'film': 'https://www.theguardian.com/film/rss'
+            },
+            'scmp': {
+                'latest': 'https://www.scmp.com/rss/91/feed',
+                'economy': 'https://www.scmp.com/rss/4/feed',
+                'hong kong': 'https://www.scmp.com/rss/2/feed',
+                'asia': 'https://www.scmp.com/rss/3/feed',
+                'tech': 'https://www.scmp.com/rss/36/feed'
+            }
+        };
+
+        const proxyList = [
+            "https://api.codetabs.com/v1/proxy?quest=",
+            "https://api.allorigins.win/raw?url=",
+            "https://corsproxy.io/?"
+        ];
+
+        let currentSource = 'bbc';
+        let currentCategory = 'world';
+        let charIndex = 0; let mistakes = 0; let isTyping = false;
+        let startTime; let timerInterval; let currentArticles = [];
+        let currentStyle = 'caret'; let charsCache = [];
+
+        const textDisplay = document.getElementById('text-display');
+        const hiddenInput = document.getElementById('hidden-input');
+        const typingArea = document.getElementById('typing-area');
+        const wpmEl = document.getElementById('wpm');
+        const accEl = document.getElementById('accuracy');
+        const articleListEl = document.getElementById('article-list');
+        const sidebarCategoryEl = document.getElementById('sidebar-category');
+        const brandBadgeEl = document.getElementById('brand-badge');
+        const categoryNavEl = document.getElementById('category-nav');
+        const sourceBtns = document.querySelectorAll('.source-btn');
+        const styleBtns = document.querySelectorAll('.style-btn');
+        const authorCreditEl = document.getElementById('author-credit'); 
+
+        function getCacheBustedUrl(base) {
+            const separator = base.includes('?') ? '&' : '?';
+            return `${base}${separator}nocache=${new Date().getTime()}_${Math.random().toString(36).substring(7)}`;
+        }
+
+        styleBtns.forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                styleBtns.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                currentStyle = btn.getAttribute('data-style');
+                typingArea.className = `style-${currentStyle}`;
+                if (charsCache.length > 0) updateActiveChar();
+                focusInput();
+            });
+        });
+
+        function renderCategories() {
+            categoryNavEl.innerHTML = '';
+            const categories = Object.keys(newsDatabase[currentSource]);
+            categories.forEach((cat, index) => {
+                const div = document.createElement('div');
+                div.className = `nav-item ${index === 0 ? 'active' : ''}`;
+                div.innerText = cat;
+                div.setAttribute('data-feed', cat);
+                div.addEventListener('click', () => {
+                    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+                    div.classList.add('active');
+                    currentCategory = cat;
+                    sidebarCategoryEl.innerText = cat.charAt(0).toUpperCase() + cat.slice(1) + " News";
+                    fetchHeadlines();
+                });
+                categoryNavEl.appendChild(div);
+            });
+            currentCategory = categories[0];
+            sidebarCategoryEl.innerText = currentCategory.charAt(0).toUpperCase() + currentCategory.slice(1) + " News";
+            brandBadgeEl.innerText = currentSource.toUpperCase();
+            if(currentSource === 'bbc') document.documentElement.style.setProperty('--accent', '#b80000');
+            if(currentSource === 'guardian') document.documentElement.style.setProperty('--accent', '#052962'); 
+            if(currentSource === 'scmp') document.documentElement.style.setProperty('--accent', '#004a8c');
+            fetchHeadlines();
+        }
+
+        sourceBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                sourceBtns.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                currentSource = btn.getAttribute('data-source');
+                renderCategories();
+            });
+        });
+
+        // 🌟 更新：加入 isBackgroundSync 參數，防止洗掉正在打字的畫面
+        async function fetchHeadlines(isBackgroundSync = false) {
+            articleListEl.innerHTML = `<div class="status-msg" style="padding: 20px;"><div class="spinner"></div>Live Syncing...</div>`;
+            
+            // 只有不是背景更新時，才清空右側打字區
+            if (!isBackgroundSync) {
+                textDisplay.innerHTML = `<span class="status-msg">Select an article from the left to start typing.</span>`;
+                authorCreditEl.style.display = 'none'; 
+                charsCache = [];
+            }
+            
+            let targetUrl = newsDatabase[currentSource][currentCategory];
+            let fetchSuccess = false;
+
+            for (let proxy of proxyList) {
+                try {
+                    const fetchUrl = proxy + encodeURIComponent(getCacheBustedUrl(targetUrl));
+                    const controller = new AbortController();
+                    const timeoutId = setTimeout(() => controller.abort(), 6000);
+                    const response = await fetch(fetchUrl, { signal: controller.signal });
+                    clearTimeout(timeoutId);
+                    if (!response.ok) continue;
+                    
+                    const xmlText = await response.text();
+                    const parser = new DOMParser();
+                    const xmlDoc = parser.parseFromString(xmlText, "text/xml");
+                    const items = xmlDoc.querySelectorAll("item");
+                    if (items.length === 0) continue;
+                    
+                    currentArticles = [];
+                    items.forEach(item => {
+                        const titleNode = item.querySelector("title");
+                        const pubDateNode = item.querySelector("pubDate");
+                        const linkNode = item.querySelector("link");
+                        
+                        let authorStr = "";
+                        const dcCreator = item.getElementsByTagName("dc:creator")[0] || item.getElementsByTagNameNS("*", "creator")[0];
+                        const authorNode = item.querySelector("author");
+                        
+                        if (dcCreator) {
+                            authorStr = dcCreator.textContent;
+                        } else if (authorNode) {
+                            authorStr = authorNode.textContent;
+                        }
+
+                        if (authorStr.includes('@')) {
+                            authorStr = authorStr.split('(')[0].trim();
+                        }
+                        
+                        currentArticles.push({
+                            title: titleNode ? titleNode.textContent.trim() : "No Title",
+                            pubDate: pubDateNode ? pubDateNode.textContent : new Date().toISOString(),
+                            link: linkNode ? linkNode.textContent.trim() : "",
+                            author: authorStr.trim() 
+                        });
+                    });
+                    fetchSuccess = true;
+                    break;
+                } catch (error) { console.log("RSS Proxy blocked"); }
+            }
+            if (!fetchSuccess) {
+                articleListEl.innerHTML = `<div class="status-msg" style="padding: 20px; color: red;">Network unstable. Please refresh.</div>`;
+            } else { 
+                renderArticleList(); 
+                // 只有不是背景更新時，才自動載入第一篇文章
+                if (!isBackgroundSync) {
+                    selectArticle(0); 
+                }
+            }
+        }
+
+        function renderArticleList() {
+            articleListEl.innerHTML = '';
+            for(let i = 0; i < Math.min(10, currentArticles.length); i++) {
+                const item = currentArticles[i];
+                const card = document.createElement('div');
+                card.className = 'article-card';
+                card.id = `article-${i}`;
+                const pubDate = new Date(item.pubDate).toLocaleString('en-GB', { month: 'short', day: 'numeric', hour: '2-digit', minute:'2-digit' });
+                card.innerHTML = `<h4>${item.title}</h4><div class="date">${pubDate}</div>`;
+                card.addEventListener('click', () => selectArticle(i));
+                articleListEl.appendChild(card);
+            }
+        }
+
+        async function selectArticle(index) {
+            document.querySelectorAll('.article-card').forEach(el => el.classList.remove('active'));
+            const selectedCard = document.getElementById(`article-${index}`);
+            if (selectedCard) selectedCard.classList.add('active');
+            
+            const item = currentArticles[index];
+            textDisplay.innerHTML = `<span class="status-msg"><div class="spinner"></div>Extracting full article from ${currentSource.toUpperCase()}...</span>`;
+            authorCreditEl.style.display = 'none'; 
+            charsCache = [];
+            
+            let fetchSuccess = false;
+            let finalFullText = "";
+            let extractedAuthor = item.author; 
+
+            for (let proxy of proxyList) {
+                try {
+                    const fetchUrl = proxy + encodeURIComponent(getCacheBustedUrl(item.link));
+                    const controller = new AbortController();
+                    const timeoutId = setTimeout(() => controller.abort(), 8000);
+                    const response = await fetch(fetchUrl, { signal: controller.signal });
+                    clearTimeout(timeoutId);
+                    if (!response.ok) continue;
+                    const htmlText = await response.text();
+                    if (htmlText.includes("Verify you are human") || htmlText.includes("Access Denied")) throw new Error("Captcha");
+                    
+                    const parser = new DOMParser();
+                    const doc = parser.parseFromString(htmlText, "text/html");
+                    
+                    if (!extractedAuthor) {
+                        const authorMeta = doc.querySelector('meta[name="author"], meta[name="byl"], meta[property="article:author"]');
+                        if (authorMeta) {
+                            let content = authorMeta.getAttribute("content");
+                            if (content.includes('http') || content.includes('/profile/')) {
+                                extractedAuthor = content.split('/').filter(Boolean).pop().replace(/-/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+                            } else {
+                                extractedAuthor = content;
+                            }
+                        } else {
+                            let exactNameEl = doc.querySelector('[data-testid="byline-name"], [data-component="byline-name"], .qa-byline-name, .byline__name, [rel="author"]');
+                            if (exactNameEl) {
+                                extractedAuthor = exactNameEl.innerText.trim();
+                            } else {
+                                const blockEl = doc.querySelector('[data-component="byline-block"], .byline');
+                                if (blockEl) extractedAuthor = blockEl.innerText.trim();
+                            }
+                        }
+                    }
+
+                    if (extractedAuthor) {
+                        let cleanName = extractedAuthor
+                            .replace(/\d+\s+(hours|mins|minutes|days)\s+ago/gi, '') 
+                            .replace(/Share/gi, '')
+                            .replace(/Save/gi, '')
+                            .replace(/Add as preferred on Google/gi, '')
+                            .replace(/Copy link/gi, '')
+                            .replace(/Facebook/gi, '')
+                            .replace(/Twitter/gi, '')
+                            .replace(/WhatsApp/gi, '');
+                            
+                        let lines = cleanName.split('\n').map(l => l.trim()).filter(Boolean);
+                        if (lines.length > 0) {
+                            extractedAuthor = lines[0];
+                        } else {
+                            extractedAuthor = cleanName.trim();
+                        }
+                    }
+
+                    let fullText = `${item.title}\n\n`;
+                    let paragraphCount = 0;
+                    let seenTexts = new Set();
+
+                    let pTags = doc.querySelectorAll(`
+                        .article-body-commercial-selector p,
+                        .content__article-body p,
+                        .dcr-1as964y p,
+                        #maincontent p,
+                        article p[data-component="text-block"],
+                        .scmp-article-content p,
+                        div[data-component="text-block"],
+                        article p
+                    `);
+
+                    pTags.forEach(p => {
+                        const text = p.innerText.trim();
+                        if (text.length > 50 && !seenTexts.has(text) && !text.includes('©') && !text.includes('Follow us on')) {
+                            fullText += text + "\n\n";
+                            seenTexts.add(text);
+                            paragraphCount++;
+                        }
+                    });
+
+                    if (paragraphCount < 2) {
+                        doc.querySelectorAll('p').forEach(p => {
+                            const text = p.innerText.trim();
+                            if (text.length > 100 && !seenTexts.has(text)) {
+                                fullText += text + "\n\n";
+                                seenTexts.add(text);
+                                paragraphCount++;
+                            }
+                        });
+                    }
+
+                    if (paragraphCount === 0) throw new Error("No text");
+                    finalFullText = fullText;
+                    fetchSuccess = true;
+                    break;
+                } catch (error) { console.log("Article Proxy failed"); }
+            }
+
+            if (!fetchSuccess) {
+                textDisplay.innerHTML = `<div style="color:red;padding:20px;">[Extraction Failed] This specific page is blocked or is a video. Try another article!</div>`;
+            } else {
+                setupTyping(finalFullText, extractedAuthor);
+            }
+        }
+
+        function setupTyping(content, author = "") {
+            if (author) {
+                let cleanAuthor = author.replace(/^By\s+/i, '').replace(/^Reporting by\s+/i, '').trim();
+                authorCreditEl.innerHTML = `Written by <strong>${cleanAuthor}</strong>`;
+                authorCreditEl.style.display = 'block';
+            } else {
+                authorCreditEl.style.display = 'none';
+            }
+
+            content = content
+                .replace(/[‘\u2018’\u2019`]/g, "'") 
+                .replace(/[“\u201C”\u201D]/g, '"')  
+                .replace(/[—\u2014–\u2013]/g, '-');   
+
+            textDisplay.innerHTML = '';
+            content = content.trim();
+            charsCache = [];
+            [...content].forEach(char => {
+                const span = document.createElement('span');
+                span.innerText = char;
+                span.className = 'char';
+                textDisplay.appendChild(span);
+                charsCache.push(span);
+            });
+            charIndex = 0; mistakes = 0; isTyping = false;
+            hiddenInput.value = ""; wpmEl.innerText = "0"; accEl.innerText = "100";
+            clearInterval(timerInterval);
+            updateActiveChar();
+            focusInput();
+            typingArea.scrollTop = 0;
+        }
+
+        function updateActiveChar() {
+            if (charsCache.length === 0) return;
+            charsCache.forEach(c => c.classList.remove('active', 'active-word'));
+            if (charIndex < charsCache.length) {
+                const activeChar = charsCache[charIndex];
+                activeChar.classList.add('active');
+                if (currentStyle === 'word') {
+                    let start = charIndex;
+                    while (start > 0 && charsCache[start - 1].innerText !== ' ' && charsCache[start - 1].innerText !== '\n') start--;
+                    let end = charIndex;
+                    while (end < charsCache.length && charsCache[end].innerText !== ' ' && charsCache[end].innerText !== '\n') end++;
+                    for (let i = start; i < end; i++) charsCache[i].classList.add('active-word');
+                }
+                activeChar.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        }
+
+        function focusInput() { hiddenInput.focus(); }
+
+        hiddenInput.addEventListener('input', (e) => {
+            if (charsCache.length === 0) return;
+            const typedText = hiddenInput.value;
+            const lastTyped = typedText[typedText.length - 1];
+            if (!isTyping) { isTyping = true; startTime = new Date(); timerInterval = setInterval(updateStats, 1000); }
+            if (typedText.length < charIndex) {
+                charIndex = typedText.length;
+                charsCache[charIndex].classList.remove('correct', 'incorrect');
+            } else {
+                const targetChar = charsCache[charIndex].innerText;
+                if (lastTyped === targetChar || (targetChar === '\n' && (e.inputType === "insertLineBreak" || lastTyped === '\n'))) {
+                    charsCache[charIndex].classList.add('correct');
+                } else {
+                    charsCache[charIndex].classList.add('incorrect');
+                    mistakes++;
+                }
+                charIndex++;
+            }
+            if (charIndex >= charsCache.length) { clearInterval(timerInterval); updateStats(); }
+            else { updateActiveChar(); updateStats(); }
+        });
+
+        function updateStats() {
+            if (!isTyping) return;
+            const timeElapsed = (new Date() - startTime) / 1000 / 60;
+            const wpm = Math.round((charIndex / 5) / timeElapsed) || 0;
+            const acc = Math.round(((charIndex - mistakes) / charIndex) * 100) || 100;
+            wpmEl.innerText = wpm; accEl.innerText = acc;
+        }
+
+        renderCategories();
+
+        // 🌟 更新：傳入 true 啟動靜默更新模式
+        setInterval(() => {
+            document.getElementById('sidebar-category').innerText = "Live Syncing... 🔄";
+            fetchHeadlines(true).then(() => {
+                const activeNav = document.querySelector('.nav-item.active');
+                if (activeNav) sidebarCategoryEl.innerText = activeNav.innerText + " News";
+            });
+        }, 600000);
+    </script>
+</body>
+</html>
